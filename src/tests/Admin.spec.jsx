@@ -2,8 +2,7 @@
  * Admin.spec.jsx
  *
  * Pruebas unitarias del panel de administración (Admin.jsx).
- * Cubre los 4 tipos de prueba requeridos por la evaluación, cada uno en un
- * bloque describe() separado:
+ * Cubre los 4 tipos de prueba, cada uno en un bloque describe() separado:
  *
  *   — Tipo 1 (Renderizado): el panel muestra el contenido correcto.
  *   — Tipo 2 (Props): los datos recibidos por props se reflejan en la UI.

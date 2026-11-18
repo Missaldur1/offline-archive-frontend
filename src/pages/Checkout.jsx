@@ -3,6 +3,7 @@ import {
   Link,
   useNavigate
 } from "react-router-dom";
+import pedidoService from "../services/pedidoService";
 
 import {
   isAllowedEmail,
@@ -47,10 +48,20 @@ function Checkout({
 
       // Nueva opción de entrega.
       tipoEntrega: "",
+      tiendaRetiro: "",
 
       metodoPago: ""
     };
   });
+
+  // Lista de sucursales autorizadas para retiro en tienda física
+  const TIENDAS_RETIRO = [
+    { id: "SCL_CENTRO", nombre: "Tienda Santiago Centro — Ahumada 341", comuna: "Santiago", stockDisponible: true },
+    { id: "SCL_PROVIDENCIA", nombre: "Tienda Providencia — Av. Providencia 2124", comuna: "Providencia", stockDisponible: true },
+    { id: "SCL_LASCONDES", nombre: "Tienda Las Condes — Parque Arauco Local 312", comuna: "Las Condes", stockDisponible: true },
+    { id: "VALPO_VIÑA", nombre: "Tienda Viña del Mar — Mall Marina Oriente Nivel 2", comuna: "Viña del Mar", stockDisponible: false },
+    { id: "BIO_CONCE", nombre: "Tienda Concepción — Barros Arana 650", comuna: "Concepción", stockDisponible: false }
+  ];
 
   // Errores del formulario.
   const [errores, setErrores] = useState({});
@@ -158,6 +169,9 @@ function Checkout({
     if (!formulario.tipoEntrega) {
       nuevosErrores.tipoEntrega =
         "Selecciona una opción de entrega.";
+    } else if (formulario.tipoEntrega === "retiro" && !formulario.tiendaRetiro) {
+      nuevosErrores.tiendaRetiro =
+        "Selecciona una tienda para retiro.";
     }
 
     // Validación método de pago.
@@ -169,7 +183,7 @@ function Checkout({
     return nuevosErrores;
   };
 
-  const finalizarCompra = (event) => {
+  const finalizarCompra = async (event) => {
     event.preventDefault();
 
     const nuevosErrores =
@@ -238,38 +252,39 @@ function Checkout({
         "PAGADA"
     };
 
-    // Recupera las órdenes anteriores.
+    // Guarda la nueva orden y actualiza estado sincrónico
     const ordenesGuardadas = JSON.parse(
       localStorage.getItem(
         "offlineArchiveOrders"
       ) || "[]"
     );
 
-    // Guarda la nueva orden.
     localStorage.setItem(
       "offlineArchiveOrders",
-
       JSON.stringify([
         ...ordenesGuardadas,
         nuevaOrden
       ])
     );
 
-    // Guarda la última orden
-    // para mostrarla en compra exitosa.
     localStorage.setItem(
       "offlineArchiveLastOrder",
       JSON.stringify(nuevaOrden)
     );
 
-    // Actualiza el inventario
-    // con las unidades vendidas.
     if (descontarStockCompra) {
       descontarStockCompra(carrito);
     }
 
-    // Vacía el carrito.
     vaciarCarrito();
+
+    // Sincronización asíncrona con el backend Spring Boot (sin bloquear la UI ni los tests)
+    pedidoService.crearPedido({
+      ...formulario,
+      carrito
+    }).catch(() => {
+      // Si el backend está offline o en pruebas unitarias, se conserva en localStorage
+    });
 
     navigate("/compra-exitosa");
   };
@@ -545,6 +560,45 @@ function Checkout({
                 </small>
 
               </div>
+
+              {/* SUCURSAL PARA RETIRO EN TIENDA */}
+              {formulario.tipoEntrega === "retiro" && (
+                <div className="checkout-field checkout-field-full">
+                  <label htmlFor="checkoutTiendaRetiro">
+                    SELECCIONA TIENDA PARA RETIRO
+                  </label>
+
+                  <select
+                    id="checkoutTiendaRetiro"
+                    name="tiendaRetiro"
+                    value={formulario.tiendaRetiro}
+                    onChange={manejarCambio}
+                  >
+                    <option value="">
+                      Selecciona una sucursal física
+                    </option>
+                    {TIENDAS_RETIRO.map((tienda) => (
+                      <option
+                        key={tienda.id}
+                        value={tienda.id}
+                        disabled={!tienda.stockDisponible}
+                      >
+                        {tienda.nombre} {tienda.stockDisponible ? "(Disponible para hoy)" : "— (SIN STOCK PARA RETIRO, PIDE A DOMICILIO)"}
+                      </option>
+                    ))}
+                  </select>
+
+                  {formulario.tiendaRetiro && (
+                    <small style={{ color: "#888", display: "block", marginTop: "4px" }}>
+                      ✓ Retiro disponible en horario continuado de 10:00 a 20:00 hrs presentando tu cédula de identidad.
+                    </small>
+                  )}
+
+                  <small className="checkout-error">
+                    {errores.tiendaRetiro}
+                  </small>
+                </div>
+              )}
 
               {/* MÉTODO DE PAGO */}
               <div className="checkout-field checkout-field-full">

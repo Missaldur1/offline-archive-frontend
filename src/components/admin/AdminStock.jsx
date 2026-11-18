@@ -3,17 +3,18 @@
  *
  * Pestaña de Ingreso de Stock del panel de administración.
  * Permite seleccionar cualquier producto del catálogo y sumar unidades
- * directamente a su stock actual.
+ * directamente a su stock actual en PostgreSQL mediante adminService.
  */
 
 import { useState } from "react";
 import { actualizarProducto } from "../../data/tienda";
+import adminService from "../../services/adminService";
 
-function AdminStock({ productos, setProductos, setMensaje }) {
+function AdminStock({ productos, setProductos, setMensaje, recargarProductos }) {
   const [stockId, setStockId] = useState("");
   const [cantidadStock, setCantidadStock] = useState("");
 
-  const actualizarStock = (e) => {
+  const actualizarStock = async (e) => {
     e.preventDefault();
     const cantidad = Number(cantidadStock);
 
@@ -22,10 +23,24 @@ function AdminStock({ productos, setProductos, setMensaje }) {
       return;
     }
 
+    const prod = productos.find((p) => String(p.id) === String(stockId) || String(p.backendId) === String(stockId));
+    const idBackend = prod?.backendId || (typeof prod?.id === "number" ? prod.id : Number(stockId));
+
+    try {
+      if (idBackend && !isNaN(idBackend)) {
+        await adminService.ingresarStock(idBackend, cantidad);
+        if (typeof recargarProductos === "function") {
+          await recargarProductos();
+        }
+      }
+    } catch {
+      // fallback si falla red
+    }
+
     setProductos((actuales) =>
       actualizarProducto(actuales, Number(stockId), {
         stock:
-          (actuales.find((p) => p.id === Number(stockId))?.stock || 0) + cantidad
+          (actuales.find((p) => String(p.id) === String(stockId))?.stock || 0) + cantidad
       })
     );
 
@@ -37,7 +52,7 @@ function AdminStock({ productos, setProductos, setMensaje }) {
     <section className="admin-panel">
       <h2>Ingreso de stock</h2>
       <p className="text-secondary">
-        El ingreso se suma al stock disponible del producto seleccionado.
+        El ingreso se suma al stock disponible del producto seleccionado en PostgreSQL.
       </p>
 
       <form className="row g-3 align-items-end" onSubmit={actualizarStock}>

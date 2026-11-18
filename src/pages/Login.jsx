@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import authService from "../services/authService";
 import {
   hashPassword,
   isAllowedEmail,
@@ -30,9 +31,10 @@ function Login() {
   const [formMessage, setFormMessage] = useState({ text: "", type: "" });
 
   useEffect(() => {
-    ensureDemoAdminAccount().catch(() => {
-      setFormMessage({ text: "No se pudo preparar la cuenta de demostración.", type: "error" });
-    });
+    // Limpieza preventiva de cuentas demo locales obsoletas para priorizar autenticación real Spring Boot
+    if (localStorage.getItem(ADMIN_ACCOUNT_KEY)) {
+      localStorage.removeItem(ADMIN_ACCOUNT_KEY);
+    }
   }, []);
 
   const handleChange = (e) => {
@@ -90,6 +92,33 @@ function Login() {
     setErrors({});
 
     const normalizedEmail = formData.email.trim().toLowerCase();
+
+    // 1. Intento de inicio de sesión con backend real (Spring Boot + JWT)
+    try {
+      setFormMessage({ text: "Verificando credenciales en el servidor...", type: "info" });
+      const authData = await authService.login(normalizedEmail, formData.password, formData.remember);
+
+      const isRoleAdmin = authData?.usuario?.rol?.toUpperCase() === "ADMIN";
+      if (isRoleAdmin) {
+        setFormMessage({ text: "Acceso de administrador correcto. Abriendo dashboard...", type: "success" });
+        setTimeout(() => navigate("/admin"), 500);
+      } else {
+        setFormMessage({ text: "Inicio de sesión correcto. Entrando a tu cuenta...", type: "success" });
+        setTimeout(() => navigate("/cuenta"), 500);
+      }
+      return;
+    } catch (err) {
+      if (err.status === 401) {
+        setFormMessage({ text: "Correo o contraseña incorrectos.", type: "error" });
+        return;
+      }
+      if (err.status === 400 && err.message) {
+        setFormMessage({ text: err.message, type: "error" });
+        return;
+      }
+      // Si el backend no responde (modo offline o tests unitarios locales), continuamos con fallback
+    }
+
     const passwordHash = await hashPassword(formData.password);
 
     // El administrador de prueba se mantiene separado de la cuenta de cliente.

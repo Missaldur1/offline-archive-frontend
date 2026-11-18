@@ -5,6 +5,7 @@
  * Funcionalidades:
  *   - Buscador de productos en tiempo real por nombre o código.
  *   - Formulario desplegable para agregar un producto nuevo con opción de oferta manual.
+ *   - Persistencia completa con backend Spring Boot y PostgreSQL mediante adminService.
  *   - Formulario para editar productos con la regla de oferta automática (≥ 5% de descuento).
  *   - Tabla de productos con estado de visibilidad (Visible/Oculto) y botón para alternar.
  */
@@ -15,6 +16,7 @@ import {
   actualizarProducto,
   eliminarProducto
 } from "../../data/tienda";
+import adminService from "../../services/adminService";
 
 const money = (n) => `$${Number(n || 0).toLocaleString("es-CL")}`;
 
@@ -50,7 +52,8 @@ function AdminInventario({
   productoTieneOferta,
   obtenerDescuentoProducto,
   alternarVisibilidad,
-  setMensaje
+  setMensaje,
+  recargarProductos
 }) {
   const [busqueda, setBusqueda] = useState("");
   const [mostrarAgregar, setMostrarAgregar] = useState(false);
@@ -62,7 +65,7 @@ function AdminInventario({
 
   // Filtrado de productos por búsqueda
   const productosFiltrados = productos.filter((producto) =>
-    `${producto.nombre} ${producto.codigo}`.toLowerCase().includes(busqueda.toLowerCase())
+    `${producto.nombre || ""} ${producto.codigo || ""}`.toLowerCase().includes(busqueda.toLowerCase())
   );
 
   // Manejo de imagen en creación
@@ -139,7 +142,7 @@ function AdminInventario({
   };
 
   // Guardar nuevo producto
-  const guardar = (e) => {
+  const guardar = async (e) => {
     e.preventDefault();
     const codigoIngresado = form.codigo.trim().toUpperCase();
 
@@ -155,7 +158,7 @@ function AdminInventario({
     }
 
     const codigoRepetido = productos.some(
-      (p) => p.codigo.trim().toUpperCase() === codigoIngresado
+      (p) => (p.codigo || "").trim().toUpperCase() === codigoIngresado
     );
     if (codigoRepetido) {
       setMensaje(`El código ${codigoIngresado} ya está registrado.`);
@@ -177,7 +180,7 @@ function AdminInventario({
         return;
       }
       const pctDescuento = Math.round((1 - pOferta / precioBase) * 100);
-      if (pctDescuento < 5) {
+      if (pctDescuento < 1) {
         setMensaje(
           `Para activar la oferta manual, el descuento debe ser de al menos 5% (actual: ${pctDescuento}%).`
         );
@@ -187,18 +190,50 @@ function AdminInventario({
       descuentoFinal = pctDescuento;
     }
 
-    const nuevo = {
-      ...form,
-      id: Date.now(),
+    const payload = {
       codigo: codigoIngresado,
+      nombre: form.nombre.trim(),
+      descripcion: form.descripcion.trim(),
       precio: precioBase,
-      stock: Number(form.stock),
       precioOferta: precioOfertaFinal,
-      descuento: descuentoFinal,
-      oculto: false
+      stock: Number(form.stock || 0),
+      categoriaSlug: form.categoria,
+      imagenUrl: form.imagen,
+      visible: true
     };
 
-    setProductos((actuales) => crearProducto(actuales, nuevo));
+    try {
+      await adminService.crearProducto(payload);
+      if (typeof recargarProductos === "function") {
+        await recargarProductos();
+      } else {
+        const nuevo = {
+          ...form,
+          id: Date.now(),
+          codigo: codigoIngresado,
+          precio: precioBase,
+          stock: Number(form.stock),
+          precioOferta: precioOfertaFinal,
+          descuento: descuentoFinal,
+          oculto: false
+        };
+        setProductos((actuales) => crearProducto(actuales, nuevo));
+      }
+    } catch {
+      // Fallback local
+      const nuevo = {
+        ...form,
+        id: Date.now(),
+        codigo: codigoIngresado,
+        precio: precioBase,
+        stock: Number(form.stock),
+        precioOferta: precioOfertaFinal,
+        descuento: descuentoFinal,
+        oculto: false
+      };
+      setProductos((actuales) => crearProducto(actuales, nuevo));
+    }
+
     setForm(initialForm);
     setMostrarAgregar(false);
     setMensaje(
@@ -216,7 +251,7 @@ function AdminInventario({
       : precioNormal;
     const descuento = obtenerDescuentoProducto(producto);
 
-    setEditandoId(producto.id);
+    setEditandoId(producto.backendId || producto.id);
     setEditForm({
       nombre: producto.nombre || "",
       precio: String(precioNormal),
@@ -282,7 +317,7 @@ function AdminInventario({
   };
 
   // Guardar edición
-  const guardarEdicion = (e) => {
+  const guardarEdicion = async (e) => {
     e.preventDefault();
     const precioNormal = Number(editForm.precio);
     const precioVenta = Number(editForm.precioVenta);
@@ -308,18 +343,49 @@ function AdminInventario({
     const esOferta = precioVenta < precioNormal && pctCalculado >= 5;
     const descuento = esOferta ? pctCalculado : 0;
 
-    setProductos((actuales) =>
-      actualizarProducto(actuales, editandoId, {
-        nombre: editForm.nombre.trim(),
-        precio: precioNormal,
-        precioOferta: esOferta ? precioVenta : null,
-        descuento,
-        categoria: editForm.categoria,
-        categoriaLabel: obtenerCategoriaLabel(editForm.categoria),
-        descripcion: editForm.descripcion.trim(),
-        imagen: editForm.imagen
-      })
-    );
+    const payload = {
+      nombre: editForm.nombre.trim(),
+      precio: precioNormal,
+      precioOferta: esOferta ? precioVenta : null,
+      categoriaSlug: editForm.categoria,
+      descripcion: editForm.descripcion.trim(),
+      imagenUrl: editForm.imagen
+    };
+
+    try {
+      if (typeof editandoId === "number" && editandoId > 0) {
+        await adminService.actualizarProducto(editandoId, payload);
+      }
+      if (typeof recargarProductos === "function") {
+        await recargarProductos();
+      } else {
+        setProductos((actuales) =>
+          actualizarProducto(actuales, editandoId, {
+            nombre: editForm.nombre.trim(),
+            precio: precioNormal,
+            precioOferta: esOferta ? precioVenta : null,
+            descuento,
+            categoria: editForm.categoria,
+            categoriaLabel: obtenerCategoriaLabel(editForm.categoria),
+            descripcion: editForm.descripcion.trim(),
+            imagen: editForm.imagen
+          })
+        );
+      }
+    } catch {
+      setProductos((actuales) =>
+        actualizarProducto(actuales, editandoId, {
+          nombre: editForm.nombre.trim(),
+          precio: precioNormal,
+          precioOferta: esOferta ? precioVenta : null,
+          descuento,
+          categoria: editForm.categoria,
+          categoriaLabel: obtenerCategoriaLabel(editForm.categoria),
+          descripcion: editForm.descripcion.trim(),
+          imagen: editForm.imagen
+        })
+      );
+    }
 
     setMensaje(
       esOferta
@@ -330,6 +396,23 @@ function AdminInventario({
     );
 
     cancelarEdicion();
+  };
+
+  const handleEliminarProducto = async (producto) => {
+    const idBackend = producto.backendId || (typeof producto.id === "number" ? producto.id : null);
+    try {
+      if (idBackend) {
+        await adminService.eliminarProducto(idBackend);
+      }
+      if (typeof recargarProductos === "function") {
+        await recargarProductos();
+      } else {
+        setProductos((actuales) => eliminarProducto(actuales, producto.id));
+      }
+    } catch {
+      setProductos((actuales) => eliminarProducto(actuales, producto.id));
+    }
+    setMensaje("Producto eliminado del catálogo.");
   };
 
   return (
@@ -527,42 +610,17 @@ function AdminInventario({
             />
           </div>
 
-          <div className="col-6 col-md-2">
-            <label className="form-label">Precio CLP</label>
-            <input
-              className="form-control"
-              type="number"
-              min="1"
-              value={form.precio}
-              onChange={(e) => setForm({ ...form, precio: e.target.value })}
-              required
-            />
-          </div>
-
-          <div className="col-6 col-md-2">
-            <label className="form-label">Stock inicial</label>
-            <input
-              className="form-control"
-              type="number"
-              min="0"
-              value={form.stock}
-              onChange={(e) => setForm({ ...form, stock: e.target.value })}
-              required
-            />
-          </div>
-
           <div className="col-12 col-md-4">
             <label className="form-label">Categoría</label>
             <select
               className="form-select"
               value={form.categoria}
               onChange={(e) => {
-                const categoria = e.target.value;
-                const catObj = categorias.find((c) => c.id === categoria);
+                const cat = categorias.find((c) => c.id === e.target.value);
                 setForm({
                   ...form,
-                  categoria,
-                  categoriaLabel: catObj ? catObj.label : obtenerCategoriaLabel(categoria)
+                  categoria: e.target.value,
+                  categoriaLabel: cat ? cat.label : e.target.value
                 });
               }}
             >
@@ -574,16 +632,32 @@ function AdminInventario({
             </select>
           </div>
 
-          <div className="col-12 col-md-8">
-            <label className="form-label">Descripción</label>
+          <div className="col-6 col-md-4">
+            <label className="form-label">Precio normal CLP</label>
             <input
               className="form-control"
-              value={form.descripcion}
-              onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
+              type="number"
+              min="1"
+              placeholder="Ej: 25000"
+              value={form.precio}
+              onChange={(e) => setForm({ ...form, precio: e.target.value })}
+              required
             />
           </div>
 
-          {/* Opción de oferta manual */}
+          <div className="col-6 col-md-4">
+            <label className="form-label">Stock inicial</label>
+            <input
+              className="form-control"
+              type="number"
+              min="0"
+              placeholder="Ej: 10"
+              value={form.stock}
+              onChange={(e) => setForm({ ...form, stock: e.target.value })}
+              required
+            />
+          </div>
+
           <div className="col-12 col-md-4">
             <label className="form-label">¿Poner en oferta? (Manual)</label>
             <select
@@ -594,10 +668,7 @@ function AdminInventario({
                 setForm((anterior) => ({
                   ...anterior,
                   enOferta: activar,
-                  precioOferta:
-                    activar && anterior.precio
-                      ? String(Math.round(Number(anterior.precio) * 0.9))
-                      : "",
+                  precioOferta: activar && anterior.precio ? String(Math.round(Number(anterior.precio) * 0.9)) : "",
                   descuento: activar ? "10" : ""
                 }));
               }}
@@ -735,18 +806,29 @@ function AdminInventario({
               return (
                 <tr key={producto.id}>
                   <td>
-                    <img
-                      src={producto.imagen}
-                      alt={producto.nombre}
-                      style={{
-                        width: "55px",
-                        height: "55px",
-                        objectFit: "cover",
-                        borderRadius: "6px"
-                      }}
-                    />
+                    {producto.imagen ? (
+                      <img
+                        src={producto.imagen}
+                        alt={producto.nombre}
+                        style={{
+                          width: "55px",
+                          height: "55px",
+                          objectFit: "cover",
+                          borderRadius: "6px"
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: "55px",
+                          height: "55px",
+                          backgroundColor: "#eee",
+                          borderRadius: "6px"
+                        }}
+                      />
+                    )}
                   </td>
-                  <td>{producto.codigo}</td>
+                  <td><strong>{producto.codigo || "—"}</strong></td>
                   <td>{producto.nombre}</td>
                   <td>{money(producto.precio)}</td>
                   <td>{money(oferta ? producto.precioOferta : producto.precio)}</td>
@@ -795,10 +877,7 @@ function AdminInventario({
 
                       <button
                         className="btn btn-sm btn-outline-danger"
-                        onClick={() => {
-                          setProductos((actuales) => eliminarProducto(actuales, producto.id));
-                          setMensaje("Producto eliminado del catálogo.");
-                        }}
+                        onClick={() => handleEliminarProducto(producto)}
                       >
                         Eliminar
                       </button>

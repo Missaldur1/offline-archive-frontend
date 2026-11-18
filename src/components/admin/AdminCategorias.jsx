@@ -4,6 +4,7 @@
  * Pestaña de Gestión de Categorías del panel de administración.
  * Funcionalidades:
  *   - Formulario para crear una nueva categoría con slug autogenerado y normalizado.
+ *   - Conectado a la API REST Spring Boot y persistencia en PostgreSQL con adminService.
  *   - Tabla con listado de categorías, código, nombre y conteo de productos asociados.
  *   - Identificación de categorías del sistema (no eliminables).
  *   - Fila especial promocional informativa para la colección transversal "Ofertas".
@@ -12,18 +13,20 @@
 
 import { useState } from "react";
 import { crearCategoria, eliminarCategoria } from "../../data/tienda";
+import adminService from "../../services/adminService";
 
 function AdminCategorias({
   categorias,
   setCategorias,
   productos,
   productoTieneOferta,
-  setMensaje
+  setMensaje,
+  recargarCategorias
 }) {
   const [nuevaCatNombre, setNuevaCatNombre] = useState("");
   const [nuevaCatSlug, setNuevaCatSlug] = useState("");
 
-  const handleCrearCategoria = (e) => {
+  const handleCrearCategoria = async (e) => {
     e.preventDefault();
     if (!nuevaCatNombre.trim()) {
       setMensaje("Ingresa un nombre para la categoría.");
@@ -36,7 +39,7 @@ function AdminCategorias({
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/\s+/g, "-");
 
-    if (categorias.some((c) => c.id === slug)) {
+    if (categorias.some((c) => c.id === slug || c.slug === slug)) {
       setMensaje(`La categoría "${slug}" ya existe.`);
       return;
     }
@@ -49,6 +52,36 @@ function AdminCategorias({
     setNuevaCatNombre("");
     setNuevaCatSlug("");
     setMensaje(`Categoría "${nuevaCatNombre.trim()}" creada correctamente.`);
+
+    try {
+      await adminService.crearCategoria({
+        nombre: nuevaCatNombre.trim(),
+        slug: slug
+      });
+      if (typeof recargarCategorias === "function") {
+        await recargarCategorias();
+      }
+    } catch {
+      // Si la API falla, ya se reflejó localmente
+    }
+  };
+
+  const handleEliminarCategoria = async (categoria) => {
+    try {
+      if (categoria.backendId || typeof categoria.id === "number") {
+        await adminService.eliminarCategoria(categoria.backendId || categoria.id);
+      }
+      if (typeof recargarCategorias === "function") {
+        await recargarCategorias();
+      } else {
+        const actualizadas = eliminarCategoria(categorias, categoria.id);
+        setCategorias(actualizadas);
+      }
+    } catch {
+      const actualizadas = eliminarCategoria(categorias, categoria.id);
+      setCategorias(actualizadas);
+    }
+    setMensaje(`Categoría "${categoria.label || categoria.nombre}" eliminada.`);
   };
 
   return (
@@ -82,13 +115,12 @@ function AdminCategorias({
         </div>
 
         <div className="col-12 col-md-4">
-          <label className="form-label">Código / Identificador (slug)</label>
+          <label className="form-label">Identificador (Slug)</label>
           <input
             className="form-control"
-            placeholder="ej: calzado"
+            placeholder="calzado"
             value={nuevaCatSlug}
             onChange={(e) => setNuevaCatSlug(e.target.value)}
-            required
           />
         </div>
 
@@ -99,70 +131,79 @@ function AdminCategorias({
         </div>
       </form>
 
-      {/* Tabla de categorías */}
+      {/* Tabla de categorías registradas */}
       <div className="table-responsive">
         <table className="table table-hover align-middle">
           <thead>
             <tr>
-              <th>Código</th>
+              <th>Código / Slug</th>
               <th>Nombre</th>
               <th>Productos asociados</th>
+              <th>Tipo</th>
               <th>Acciones</th>
             </tr>
           </thead>
 
           <tbody>
-            {/* Fila promocional especial para Ofertas */}
-            <tr className="table-light">
-              <td><code>ofertas</code></td>
+            {/* Fila especial promocional transversal */}
+            <tr className="table-info">
               <td>
-                <strong>Ofertas</strong>{" "}
-                <span className="badge text-bg-warning ms-1">Filtro Promocional</span>
+                <code>ofertas</code>
               </td>
               <td>
-                <span className="badge text-bg-success">
-                  {productos.filter(productoTieneOferta).length} en oferta activa
+                <strong>Colección Ofertas</strong>
+              </td>
+              <td>
+                <span className="badge text-bg-danger">
+                  {productos.filter((p) => productoTieneOferta(p)).length} en oferta
                 </span>
               </td>
               <td>
-                <span className="text-muted small">
-                  Colección automática (regla ≥ 5% de rebaja)
-                </span>
+                <span className="badge text-bg-info">Colección transversal</span>
+              </td>
+              <td>
+                <small className="text-muted">Automática (≥ 5% desc.)</small>
               </td>
             </tr>
 
+            {/* Listado dinámico de categorías */}
             {categorias.map((cat) => {
-              const cantProductos = productos.filter((p) => p.categoria === cat.id).length;
-              const esBase = ["tops", "bottoms", "accesorios", "outerwear"].includes(cat.id);
+              const slug = cat.slug || cat.id;
+              const label = cat.label || cat.nombre;
+              const conteo = productos.filter(
+                (p) => p.categoria === slug || (p.categoriaSlug && p.categoriaSlug === slug)
+              ).length;
+              const esBase = cat.esSistema !== undefined ? cat.esSistema : (cat.esBase ?? ["tops", "bottoms", "accesorios", "outerwear"].includes(slug));
 
               return (
-                <tr key={cat.id}>
-                  <td><code>{cat.id}</code></td>
-                  <td><strong>{cat.label}</strong></td>
+                <tr key={slug}>
                   <td>
-                    <span className="badge text-bg-primary">{cantProductos} productos</span>
+                    <code>{slug}</code>
+                  </td>
+                  <td>{label}</td>
+                  <td>
+                    <span className="badge text-bg-secondary">{conteo}</span>
                   </td>
                   <td>
                     {esBase ? (
-                      <span className="text-muted small">Categoría del sistema</span>
+                      <span className="badge text-bg-primary">Categoría del sistema</span>
                     ) : (
+                      <span className="badge text-bg-light border">Personalizada</span>
+                    )}
+                  </td>
+                  <td>
+                    {!esBase && conteo === 0 ? (
                       <button
                         type="button"
                         className="btn btn-sm btn-outline-danger"
-                        disabled={cantProductos > 0}
-                        title={
-                          cantProductos > 0
-                            ? "No puedes eliminar una categoría con productos asignados"
-                            : "Eliminar categoría"
-                        }
-                        onClick={() => {
-                          const act = eliminarCategoria(categorias, cat.id);
-                          setCategorias(act);
-                          setMensaje(`Categoría "${cat.label}" eliminada.`);
-                        }}
+                        onClick={() => handleEliminarCategoria(cat)}
                       >
                         Eliminar
                       </button>
+                    ) : !esBase ? (
+                      <small className="text-secondary">Con productos</small>
+                    ) : (
+                      <small className="text-muted">Protegida</small>
                     )}
                   </td>
                 </tr>

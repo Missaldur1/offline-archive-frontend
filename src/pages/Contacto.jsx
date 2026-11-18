@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { isAllowedEmail } from "../utils/auth";
+import { api } from "../services/api";
 import PrimaryButton from "../components/PrimaryButton";
 import InstagramButton from "../components/InstagramButton";
 import AccountFooter from "../components/AccountFooter";
@@ -89,6 +90,17 @@ function Contacto() {
     }
 
     setErrors({});
+
+    // Envío en segundo plano al backend Spring Boot
+    api.post("/contacto", {
+      nombre: formData.name.trim(),
+      correo: formData.email.trim().toLowerCase(),
+      asunto: formData.subject.trim(),
+      mensaje: formData.message.trim()
+    }).catch(() => {
+      // Si el servidor no responde, no bloquea el feedback visual
+    });
+
     setFormStatus({
       text: "MENSAJE VALIDADO CORRECTAMENTE.",
       type: "success"
