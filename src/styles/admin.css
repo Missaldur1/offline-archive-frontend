@@ -1,4 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+/* Mientras el admin-page esté en el DOM, el body también va claro */
+body:has(.admin-page) { background-color: #f7f7f5 !important; color: #171717; }
 .admin-page { min-height: 75vh; color: #171717; background: #f7f7f5; font-family: "Space Grotesk", sans-serif; }
 .admin-eyebrow { font: 500 .75rem "DM Mono", monospace; letter-spacing: .16em; color: #777; }
 .admin-title { font-size: clamp(1.8rem, 4vw, 3.2rem); font-weight: 700; letter-spacing: -.06em; }

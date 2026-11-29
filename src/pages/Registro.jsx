@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import authService from "../services/authService";
 
 import {
   hashPassword,
@@ -240,6 +241,42 @@ function Registro() {
       formData.email
         .trim()
         .toLowerCase();
+
+    // 1. Intento de registro en el backend real (Spring Boot + PostgreSQL)
+    try {
+      setFormMessage({ text: "Creando cuenta en el servidor...", type: "info" });
+      await authService.registro({
+        name: formData.name.trim(),
+        lastName: formData.lastName.trim(),
+        email: normalizedEmail,
+        phone: formData.phone.replace(/\s/g, ""),
+        password: formData.password,
+        birthDate: formData.birthDate || null
+      });
+
+      setFormMessage({
+        text: "Cuenta creada correctamente. Entrando a tu perfil...",
+        type: "success"
+      });
+
+      setTimeout(() => {
+        navigate("/");
+      }, 700);
+      return;
+    } catch (err) {
+      if (err.status === 409) {
+        setFormMessage({
+          text: "Ya existe una cuenta con ese correo en el servidor.",
+          type: "error"
+        });
+        return;
+      }
+      if (err.status === 400 && err.message) {
+        setFormMessage({ text: err.message, type: "error" });
+        return;
+      }
+      // Si el backend no está disponible (modo offline o tests locales), continúa al fallback
+    }
 
     const existingAccount =
       JSON.parse(

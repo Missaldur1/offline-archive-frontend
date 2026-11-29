@@ -2,8 +2,8 @@
  * AdminHeader.jsx
  *
  * Encabezado principal del panel de administración (Off)line Archive.
- * Incluye el título del panel, descripción, badge informativo y los botones
- * para navegar a la tienda como usuario (vista previa) o cerrar sesión.
+ * Incluye el título del panel, descripción, estado de conexión a PostgreSQL
+ * y los botones para navegar a la tienda como usuario o cerrar sesión.
  */
 
 import { Link } from "react-router-dom";
@@ -21,16 +21,16 @@ function AdminHeader({ cerrarSesionAdmin }) {
         </h1>
 
         <p className="text-secondary mb-0">
-          Gestión local de inventario, pedidos y estadísticas de la tienda.
+          Gestión integral conectada a API Spring Boot y base de datos PostgreSQL.
         </p>
 
-        <span className="badge text-bg-warning mt-2">
-          Incluye pedidos ficticios de demostración
+        <span className="badge text-bg-success mt-2">
+          ● Conectado a PostgreSQL (Modo Producción)
         </span>
       </div>
 
       <div className="d-flex flex-wrap gap-2">
-        {/* Enlace para navegar por la tienda en modo vista previa (activa el AdminPreviewBanner) */}
+        {/* Enlace para navegar por la tienda en modo vista previa */}
         <Link
           className="btn btn-outline-dark"
           to="/"

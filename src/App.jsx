@@ -15,6 +15,7 @@ import {
   leerProductos,
   guardarProductos
 } from "./data/tienda";
+import catalogoService from "./services/catalogoService";
 
 import { obtenerPrecioFinal } from "./utils/precios";
 
@@ -44,9 +45,41 @@ function AppContent() {
   const [productosTienda, setProductosTienda] =
     useState(() => leerProductos());
 
+  // Sincronización inicial del catálogo desde el backend Spring Boot
   useEffect(() => {
-    guardarProductos(productosTienda);
-  }, [productosTienda]);
+    let cancelado = false;
+    catalogoService.getProductos().then((productosBackend) => {
+      if (!cancelado && Array.isArray(productosBackend) && productosBackend.length > 0) {
+        // Mapea la respuesta del backend a la estructura que esperan las vistas del frontend
+        const productosNormalizados = productosBackend.map((p) => ({
+          id: p.id,
+          backendId: p.id,
+          codigo: p.codigo,
+          nombre: p.nombre,
+          categoria: p.categoriaSlug || (p.categoria && p.categoria.slug) || "tops",
+          categoriaLabel: p.categoriaNombre || (p.categoria && p.categoria.nombre) || "Tops",
+          precio: p.precio,
+          precioOferta: p.precioOferta || null,
+          stock: p.stock,
+          imagen: p.imagenUrl || "",
+          descripcion: p.descripcion || "",
+          oculto: p.visible === false
+        }));
+        setProductosTienda(productosNormalizados);
+      }
+    }).catch(() => {
+      // Si el backend no está disponible, conserva datos locales
+    });
+
+    return () => { cancelado = true; };
+  }, []);
+
+  // Limpieza defensiva de clave local obsoleta: el catálogo se mantiene en memoria y PostgreSQL
+  useEffect(() => {
+    if (localStorage.getItem("offlineArchiveProductos")) {
+      localStorage.removeItem("offlineArchiveProductos");
+    }
+  }, []);
 
   // Carrito.
   const [carrito, setCarrito] = useState(() => {
