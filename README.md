@@ -3,6 +3,8 @@
 ## 1. Descripción
 Aplicación React universitaria con catálogo, colecciones, carrito, checkout con pagos simulados, cuenta, contacto y administración según el rol. Consume una API Spring Boot independiente.
 
+Backend: https://github.com/Missaldur1/offline-archive-backend
+
 ## 2. Tecnologías
 JavaScript; React y React DOM 19.3.0; Vite 8.4.0; Bootstrap 5.3.8; React Router DOM 7.18.7; Vitest 5.0.5 (versiones del lockfile). Jasmine 7.0.2 y Karma 6.4.4 y su configuración se conservan; `npm test` ejecuta Vitest.
 
@@ -10,10 +12,10 @@ JavaScript; React y React DOM 19.3.0; Vite 8.4.0; Bootstrap 5.3.8; React Router 
 Windows, Git, Node.js, npm y, como editor recomendado, Visual Studio Code. El equipo original usa Node 24.16.0 y npm 11.13.0. El lockfile contiene dependencias con requisitos recientes: jsdom exige `^22.22.2 || ^24.15.0 || >=26.0.0`. En el equipo de referencia, la copia independiente se instaló con `npm ci` y Node 24.16.0; no se ha validado en otro computador. El backend debe estar disponible para las funciones conectadas.
 
 ## 4. Descarga
-El repositorio independiente aún no está publicado; sustituye el marcador cuando tenga URL:
+Clona el repositorio independiente:
 
 ```powershell
-git clone "<URL_DEL_REPOSITORIO_FRONTEND_PENDIENTE>"
+git clone "https://github.com/Missaldur1/offline-archive-frontend.git"
 Set-Location offline-archive-frontend
 ```
 
