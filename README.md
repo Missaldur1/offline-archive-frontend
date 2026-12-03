@@ -66,4 +66,6 @@ La compilación se genera en `dist/` y la cobertura en `coverage/`. Validación 
 Limitación aceptada: login y registro del frontend limitan la contraseña a 10 caracteres, aunque el backend admite claves más largas.
 
 ## 10. Datos académicos
-El README original identifica a Misael Rojas y Jeannette Figueroa como integrantes. DSY1104 — Desarrollo Fullstack II; sección Fullstack-003; profesor Freddy Campos; Duoc UC; Evaluación Parcial N.º 3. El historial incluye otros autores y alias; los créditos y aportes individuales deben confirmarse con el grupo.
+**Integrantes actuales:** Misael Rojas Pérez y Jeannette Figueroa.
+
+DSY1104 — Desarrollo Fullstack II; sección Fullstack-003; profesor Freddy Campos; Duoc UC; Evaluación Parcial N.º 3. El historial Git conserva la autoría original de las contribuciones anteriores.
