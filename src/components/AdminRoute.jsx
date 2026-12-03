@@ -21,8 +21,21 @@ function AdminRoute({ children }) {
   }, [session?.email, session?.role]);
   if (estado === "cargando") return <p>Validando sesión...</p>;
   if (estado === "error") return <p role="alert">No se pudo validar la sesión. Inténtalo nuevamente.</p>;
-  if (estado !== "autorizado") {
-    return <Navigate to="/login" replace state={{ from: "/admin" }} />;
+  if (estado === "sin-acceso") {
+    if (!session) {
+      return <Navigate to="/login" replace state={{ from: "/admin" }} />;
+    }
+    return (
+      <main className="container py-5">
+        <div className="alert alert-danger" role="alert">
+          <h2 className="h5 mb-2">Acceso denegado (403 - No autorizado)</h2>
+          <p className="mb-3">
+            No tienes permisos de administrador para acceder a <code>/admin</code>.
+          </p>
+          <a href="/cuenta" className="btn btn-dark btn-sm">Volver a mi cuenta</a>
+        </div>
+      </main>
+    );
   }
   return children;
 }

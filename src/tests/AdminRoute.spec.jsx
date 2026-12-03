@@ -30,6 +30,6 @@ it("no muestra el panel si el perfil del backend no es administrador", async () 
   localStorage.setItem(SESSION_KEY, JSON.stringify({ role: "admin", email: "admin@gmail.com" }));
   authService.getPerfil.mockResolvedValue({ rol: "CLIENTE", correo: "admin@gmail.com" });
   mostrarRuta();
-  expect(await screen.findByText("Inicio de sesión")).toBeTruthy();
+  expect(await screen.findByText("Acceso denegado (403 - No autorizado)")).toBeTruthy();
   expect(screen.queryByText("Información protegida")).toBeNull();
 });

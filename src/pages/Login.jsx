@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import authService from "../services/authService";
 import { isAllowedEmail } from "../utils/auth";
 import AuthVisual from "../components/AuthVisual";
@@ -11,6 +11,7 @@ import "../styles/auth.css";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [formData, setFormData] = useState({
     email: "",
@@ -19,7 +20,14 @@ function Login() {
   });
 
   const [errors, setErrors] = useState({});
-  const [formMessage, setFormMessage] = useState({ text: "", type: "" });
+  const [formMessage, setFormMessage] = useState(() =>
+    location.state?.from === "/admin"
+      ? {
+          text: "Acceso denegado: no tienes permisos de administrador para ingresar a /admin.",
+          type: "error"
+        }
+      : { text: "", type: "" }
+  );
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
