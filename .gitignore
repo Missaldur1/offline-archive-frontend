@@ -1,4 +1,10 @@
-# Logs
+# Dependencias y compilaci?n frontend
+node_modules/
+dist/
+dist-ssr/
+coverage/
+
+# Registros y archivos temporales
 logs
 *.log
 npm-debug.log*
@@ -6,27 +12,14 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-
-# Node / Frontend
-node_modules/
-frontend/node_modules/
-dist/
-frontend/dist/
-dist-ssr/
-frontend/dist-ssr/
-coverage/
-frontend/coverage/
 *.local
 
-# Java / Backend
-backend/target/
-target/
-*.class
-*.jar
-*.war
-*.ear
+# Archivos de entorno
+.env
+.env.*
+!.env.example
 
-# Editor directories and files
+# Editores
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -36,8 +29,3 @@ target/
 *.sln
 *.sw?
 .DS_Store
-
-# Environment files
-.env
-.env.local
-.env.*.local
